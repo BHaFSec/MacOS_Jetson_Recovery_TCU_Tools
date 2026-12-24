@@ -1,6 +1,7 @@
 // Explicit one-shot transmit companion for tcu_rx_demux_macos.
-// It sends one framed TCU console command and never emits a TCU reset.
+// It sends one framed TCU console command or an explicit TCU transport reset.
 #include <errno.h>
+#include <stdbool.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,19 +31,35 @@ static int write_all(int fd, const unsigned char *data, size_t length) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 4) {
-        fprintf(stderr, "Usage: %s DEVICE TCU_TAG_HEX COMMAND\n", argv[0]);
+    if (argc != 3 && argc != 4) {
+        fprintf(stderr, "Usage: %s DEVICE reset\n", argv[0]);
+        fprintf(stderr, "       %s DEVICE TCU_TAG_HEX COMMAND\n", argv[0]);
         return 2;
     }
-    char *end = NULL;
-    long tag = strtol(argv[2], &end, 16);
-    if (*argv[2] == '\0' || *end != '\0' || tag < 0xe1 || tag > 0xf0) {
-        fprintf(stderr, "TCU_TAG_HEX must be e1 through f0\n");
+    bool reset = argc == 3;
+    long tag = 0;
+    if (reset && strcmp(argv[2], "reset") != 0) {
+        fprintf(stderr, "The three-argument form requires reset\n");
         return 2;
+    }
+    if (!reset) {
+        char *end = NULL;
+        tag = strtol(argv[2], &end, 16);
+        if (*argv[2] == '\0' || *end != '\0' || tag < 0xe1 || tag > 0xf0) {
+            fprintf(stderr, "TCU_TAG_HEX must be e1 through f0\n");
+            return 2;
+        }
     }
     int serial = open(argv[1], O_WRONLY | O_NOCTTY);
     if (serial < 0) { perror(argv[1]); return 1; }
     if (configure_115200(serial) != 0) { perror("configure serial"); close(serial); return 1; }
+    if (reset) {
+        const unsigned char sequence[] = {0x00, 0xff, 0xfd};
+        if (write_all(serial, sequence, sizeof(sequence)) != 0) { perror("write reset"); close(serial); return 1; }
+        if (tcdrain(serial) != 0) { perror("drain"); close(serial); return 1; }
+        close(serial);
+        return 0;
+    }
     unsigned char selector[] = {0xff, (unsigned char)tag};
     if (write_all(serial, selector, sizeof(selector)) != 0) { perror("write selector"); close(serial); return 1; }
     const unsigned char *command = (const unsigned char *)argv[3];
