@@ -2,7 +2,8 @@
 
 Small, native ARM64/macOS helpers for receiving and deliberately transmitting
 NVIDIA Tegra Combined UART (TCU) traffic through a Jetson debug USB serial
-interface. They were created for diagnostics, not flashing or provisioning.
+interface. They were created for diagnostics, not flashing or provisioning
+but it should be possible to add that functionality.
 
 ## Build
 
