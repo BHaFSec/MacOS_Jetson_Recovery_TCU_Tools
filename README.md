@@ -31,12 +31,16 @@ console bytes to the Jetson.
 ## Explicit transmit
 
 `tcu_tx_once_macos` sends exactly one framed command to an explicitly supplied
-TCU selector. It does not send a TCU reset sequence, but it *does* transmit the
-specified command to the target. Use it only when a target-side action has been
-reviewed and approved.
+TCU selector. It can also explicitly synchronize TCU framing with a NUL plus
+`FF FD` transport-reset sequence; that does not reboot the target or modify its
+storage. Both modes transmit target-facing bytes, so use them only when the
+action has been reviewed and approved.
 
 ```sh
 ./build/tcu_tx_once_macos /dev/cu.usbmodemTOPO8322C7E62 e1 'command text'
+
+# Explicitly resynchronize TCU framing only.
+./build/tcu_tx_once_macos /dev/cu.usbmodemTOPO8322C7E62 reset
 ```
 
 TCU selector assignments are firmware-specific. Confirm the console selector
